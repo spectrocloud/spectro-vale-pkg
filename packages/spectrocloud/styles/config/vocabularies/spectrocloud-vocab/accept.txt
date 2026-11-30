@@ -175,6 +175,7 @@ https
 HTTPS
 [Hh]ugepages
 IaaS
+IDEs
 imageSwap
 [Ii]nference
 inferencing
