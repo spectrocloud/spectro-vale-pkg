@@ -480,6 +480,7 @@ Unattend
 [Uu]ncheck
 uncomment
 [Uu]nencrypted
+[Uu]nfetched
 [Uu]ninstallation
 [Uu]nlink
 [Uu]nlinking
