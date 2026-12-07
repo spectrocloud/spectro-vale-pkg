@@ -360,6 +360,7 @@ README
 [Rr]ebalance
 [Rr]ebalancing
 [Rr]edownload
+(?i)registerable
 [Rr]ehosted
 reject
 Reloader
@@ -486,7 +487,7 @@ uncomment
 [Uu]nlinking
 [Uu]nmanaged
 [Uu]nmount(able)?
-[Uu]nregister
+[Uu]nregister(ed|ing|s)?
 unsecure
 [Uu]nshipped
 [Uu]npatched
@@ -530,6 +531,7 @@ VPCs
 vSphere
 vSwitch
 Vultr
+(?i)wget
 wodim
 WordPress
 wordpress_port
