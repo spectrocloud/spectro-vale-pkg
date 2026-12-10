@@ -8,6 +8,10 @@ concurrency:
   group: pr-${{ github.ref }}
   cancel-in-progress: true
 
+# Every job reads the repository and downloads public files. Nothing needs a write-capable token.
+permissions:
+  contents: read
+
 env:
   # Runs this repository's own rule tests. Keep in step with the Vale version librarium pins, so the
   # rules are tested on the engine that consumes them. The librarium-compat job below reads librarium's
