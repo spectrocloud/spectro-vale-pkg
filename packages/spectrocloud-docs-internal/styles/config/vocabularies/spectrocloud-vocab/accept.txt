@@ -96,8 +96,6 @@ CSIs
 [Cc]utover
 CVEs
 [Cc]yberattacks?
-Cybersecurity
-Cyber
 [Dd]ata center
 [Dd]atacenter
 [Dd]atadog
@@ -230,7 +228,7 @@ liveness
 Livepatch
 LLM
 LLMs
-Loadbalancer
+LoadBalancer
 Local UI
 (?i)lookups
 [Ll]owercased
@@ -298,7 +296,6 @@ Ollama
 OpenSSL
 OpenStack
 operationalize
-[Oo]ras
 ORAS
 OTel
 OVA
@@ -547,3 +544,4 @@ Zot
 [Zz]sh
 Zstandard
 Zypper
+sudoedit
