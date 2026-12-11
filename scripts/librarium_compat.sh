@@ -5,8 +5,8 @@
 # Checks this package against librarium's docs before it is released. librarium pulls the
 # package from `releases/latest`, so a rule or vocabulary change here reaches every librarium PR
 # without a librarium review. This script lints the docs twice with the Vale version librarium
-# pins: once with the released package, once with the package in this working tree. Any rule that
-# reports more error-level findings with the working tree fails the check.
+# pins: once with the released package, once with the package in this working tree. Any finding the
+# working tree adds to librarium fails the check, and so does a rule that cannot compile.
 #
 # Usage: librarium_compat.sh <librarium-checkout> <package-styles-dir>
 #   <package-styles-dir> is packages/spectrocloud-docs-internal/styles.
@@ -34,13 +34,21 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 sweep() {
-  # $1 is the output file. Runs the same invocation librarium's weekly Spellcheck job uses,
-  # narrowed to the Markdown files that Writing Checks lints.
-  ( cd "$librarium_dir" && find docs -type f -name '*.md' -print | sort | xargs vale --minAlertLevel=error --output=line ) > "$1" 2>/dev/null || true
+  # $1 is the output file; Vale's own messages go to $1.err. Mirrors librarium's Writing Checks: its
+  # .vale.ini, Markdown only, error level. --no-global stops a global styles folder (on macOS,
+  # ~/Library/Application Support/vale/styles) from shadowing the package under test. --no-exit makes
+  # findings exit 0, so any non-zero exit is a real failure.
+  if ! ( cd "$librarium_dir" && find docs -type f -name '*.md' -print0 | sort -z \
+      | xargs -0 vale --no-global --no-exit --minAlertLevel=error --output=line ) > "$1" 2> "$1.err"; then
+    echo "Vale failed:" >&2
+    cat "$1.err" >&2
+    exit 1
+  fi
 }
 
-counts() {
-  sed -E 's|^[^:]+:[0-9]+:[0-9]+:||' "$1" | cut -d: -f1 | sort | uniq -c | awk '{print $2, $1}'
+key() {
+  # file:line:rule for each finding, sorted, so that two runs can be compared finding by finding.
+  cut -d: -f1,2,4 "$1" | sort
 }
 
 echo "Installing the released package in $librarium_dir"
@@ -49,14 +57,11 @@ files=$( cd "$librarium_dir" && find docs -type f -name '*.md' -print | wc -l | 
 echo "Linting $files Markdown files with the released package"
 sweep "$tmp/released.txt"
 
-echo "Overlaying this working tree's package and vocabulary"
-cp -R "$package_styles/spectrocloud-docs-internal/." "$librarium_dir/vale/styles/spectrocloud-docs-internal/"
-cp -R "$package_styles/config/vocabularies/spectrocloud-vocab/." "$librarium_dir/vale/styles/config/vocabularies/spectrocloud-vocab/"
-if ! cmp -s "$package_styles/config/vocabularies/spectrocloud-vocab/accept.txt" \
-            "$librarium_dir/vale/styles/config/vocabularies/spectrocloud-vocab/accept.txt"; then
-  echo "The vocabulary was not overlaid; the comparison would be meaningless." >&2
-  exit 1
-fi
+echo "Replacing the released package and vocabulary with this working tree's"
+styles="$librarium_dir/vale/styles"
+rm -rf "$styles/spectrocloud-docs-internal" "$styles/config/vocabularies/spectrocloud-vocab"
+cp -R "$package_styles/spectrocloud-docs-internal" "$styles/spectrocloud-docs-internal"
+cp -R "$package_styles/config/vocabularies/spectrocloud-vocab" "$styles/config/vocabularies/spectrocloud-vocab"
 echo "Linting $files Markdown files with this working tree's package"
 sweep "$tmp/candidate.txt"
 
@@ -68,23 +73,33 @@ if [ "$released_total" = "0" ] || [ "$candidate_total" = "0" ]; then
   exit 1
 fi
 
-counts "$tmp/released.txt" > "$tmp/released.rules"
-counts "$tmp/candidate.txt" > "$tmp/candidate.rules"
-# join emits the rule, then the released count, then the working tree count.
-join -a1 -a2 -e 0 -o 0,1.2,2.2 "$tmp/released.rules" "$tmp/candidate.rules" | awk '$3 > $2' > "$tmp/increased.rules"
-join -a1 -a2 -e 0 -o 0,1.2,2.2 "$tmp/released.rules" "$tmp/candidate.rules" | awk '$3 < $2' > "$tmp/decreased.rules"
+# Vale skips a rule that it cannot compile (W101) and carries on, and so would librarium.
+grep '^W101' "$tmp/released.txt.err" > "$tmp/released.w101" || true
+grep '^W101' "$tmp/candidate.txt.err" | grep -vxFf "$tmp/released.w101" > "$tmp/new.w101" || true
+
+# A finding is new when its file, line, and rule are not in the released run. Comparing findings
+# rather than per-rule totals catches a change that removes one finding and adds another.
+comm -13 <(key "$tmp/released.txt") <(key "$tmp/candidate.txt") > "$tmp/new.txt"
+comm -23 <(key "$tmp/released.txt") <(key "$tmp/candidate.txt") > "$tmp/gone.txt"
 
 echo ""
 echo "Error-level findings: released ${released_total}, working tree ${candidate_total}"
-if [ -s "$tmp/decreased.rules" ]; then
-  echo "Rules reporting fewer findings:"
-  awk '{printf "  %-45s %5s -> %5s\n", $1, $2, $3}' "$tmp/decreased.rules"
+echo "Findings removed: $(wc -l < "$tmp/gone.txt" | tr -d ' '), added: $(wc -l < "$tmp/new.txt" | tr -d ' ')"
+
+if [ -s "$tmp/new.w101" ]; then
+  echo ""
+  echo "Vale cannot compile these rules, so librarium would skip them:"
+  cat "$tmp/new.w101"
+  exit 1
 fi
 
-if [ -s "$tmp/increased.rules" ] || [ "$candidate_total" -gt "$released_total" ]; then
+if [ -s "$tmp/new.txt" ]; then
   echo ""
-  echo "Rules reporting more findings:"
-  awk '{printf "  %-45s %5s -> %5s\n", $1, $2, $3}' "$tmp/increased.rules"
+  echo "New findings by rule:"
+  cut -d: -f3 "$tmp/new.txt" | sort | uniq -c | awk '{printf "  %-45s %5s\n", $2, $1}'
+  echo ""
+  echo "First 50 new findings (file:line:rule):"
+  head -50 "$tmp/new.txt" | sed 's/^/  /'
   cat <<'EOF'
 
 This package would add error-level findings to librarium. librarium pulls the package from
@@ -96,4 +111,4 @@ EOF
   exit 1
 fi
 
-echo "No rule reports more findings. This package is safe to release."
+echo "No new findings. This package is safe to release."
