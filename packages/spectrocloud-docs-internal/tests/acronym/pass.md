@@ -17,3 +17,5 @@ The kubeconfig authenticates you through OpenID Connect (OIDC) as a specific use
 Palette supports Cluster API Provider AWS (CAPA) and Cluster API Provider CloudStack (CAPC).
 
 The token contains a one-time password (OTP) that expires after two minutes.
+
+Palette SaaS rejects private and carrier-grade NAT (CGNAT) addresses.
