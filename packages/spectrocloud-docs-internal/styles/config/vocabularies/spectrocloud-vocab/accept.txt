@@ -176,7 +176,7 @@ IaaS
 IDEs
 imageSwap
 [Ii]nference
-inferencing
+[Ii]nferencing
 initContainer
 (?i)IOMMU
 IPs
