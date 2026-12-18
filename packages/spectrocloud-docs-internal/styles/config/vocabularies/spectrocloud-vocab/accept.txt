@@ -443,6 +443,7 @@ systemd
 Tailnet
 Tailnets
 Tailscale
+Tavily('s)?
 [Tt]eardown
 Tencent
 TGZ
