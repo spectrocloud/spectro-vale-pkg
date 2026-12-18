@@ -202,6 +202,7 @@ Kimi
 Karpenter
 (?i)kata
 kCh
+kdump
 Keycloak
 [Kk]gateway
 Kibana
@@ -345,6 +346,7 @@ preboot
 Prodimage
 [Pp]roxied
 Proxmox
+pstore
 PV
 PVs
 PVC
